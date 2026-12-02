@@ -1,0 +1,112 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
+}
+
+enum TripStatus {
+  PENDIENTE
+  EN_TRANSITO
+  TERMINADO
+  FACTURADO
+  CANCELADO
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      Role     @default(OPERATOR)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Driver {
+  id        String   @id @default(cuid())
+  name      String
+  license   String?
+  phone     String?
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  trucks    Truck[]
+  trips     Trip[]
+  advances  Advance[]
+}
+
+model Truck {
+  id        String   @id @default(cuid())
+  plate     String   @unique
+  driverId  String?
+  driver    Driver?  @relation(fields: [driverId], references: [id])
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  trips     Trip[]
+}
+
+model Trip {
+  id                  String     @id @default(cuid())
+  paymentDate         DateTime?  // Fecha de Pago
+  weekNumber          Int?       // WK
+  workOrder           String     @unique // Orden Trabajo (OT)
+  tripDate            DateTime   // Fecha Viaje
+  container           String
+  containerType       String?    // 40 refer, 40 HC, etc.
+  origin              String
+  destination         String
+  segment             String?
+  km                  Float      @default(0)
+  fuelGallons         Float      @default(0)
+  fuelCost            Float      @default(0) // Costo Combustible
+  perDiem             Float      @default(0) // Viáticos
+  status              TripStatus @default(PENDIENTE)
+  subtotal            Float      @default(0)
+  totalToInvoice      Float      @default(0) // Total Viaje a Facturar
+  invoiceNumber       String?
+  notes               String?
+
+  // Driver payment fields (from Forma de Pago)
+  pilotRate           Float      @default(0) // Tarifa Viaje Piloto
+  bonus               Float      @default(0) // Otros / Bonos
+  discounts           Float      @default(0) // Descuentos / Anticipos aplicados
+
+  driverId            String?
+  driver              Driver?    @relation(fields: [driverId], references: [id])
+  truckId             String?
+  truck               Truck?     @relation(fields: [truckId], references: [id])
+
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  // Computed helpers (not stored, calculated in app)
+  // netProfit = (totalToInvoice + fuelCost) - (pilotRate + perDiem + bonus + fuelCost)
+  // Wait: according to requirements:
+  // Ingreso Bruto Real = Total a Facturar + Costo de Combustible (reembolsado)
+  // Gasto Total = Pago Piloto + Viáticos + Bonos + Costo Real Combustible
+  // Ganancia Neta = Ingreso Bruto - Gasto Total
+}
+
+model Advance {
+  id          String   @id @default(cuid())
+  driverId    String
+  driver      Driver   @relation(fields: [driverId], references: [id])
+  amount      Float
+  date        DateTime @default(now())
+  description String?
+  applied     Boolean  @default(false) // si ya se descontó
+  tripId      String?  // opcionalmente vinculado a un viaje
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
