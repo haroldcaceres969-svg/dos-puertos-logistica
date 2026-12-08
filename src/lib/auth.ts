@@ -57,4 +57,16 @@ export const authOptions: NextAuthOptions = {
     strategy: 'jwt',
   },
   secret: process.env.NEXTAUTH_SECRET,
+  // The v0 preview renders the app inside a cross-site iframe, which only accepts SameSite=None cookies.
+  ...(process.env.NODE_ENV === 'development' && {
+    cookies: Object.fromEntries(
+      ['sessionToken', 'callbackUrl', 'csrfToken', 'state', 'nonce', 'pkceCodeVerifier'].map((key) => [
+        key,
+        {
+          name: `next-auth.${key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`,
+          options: { httpOnly: key !== 'callbackUrl', sameSite: 'none', path: '/', secure: true },
+        },
+      ])
+    ),
+  }),
 }
